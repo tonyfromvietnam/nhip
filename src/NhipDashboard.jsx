@@ -14,7 +14,7 @@ import {
   DEFAULT_CHECKIN, overnightOf, calendarOf, checkinDay, ingestSync, buildDecision,
   coachInput, coachConstraints, validateSession, sessionFromCoach,
   shiftKey, toMin, computeBaselines, calculateRecovery, measuredScoreParts, daySession,
-  streaks, stickyNoteLine,
+  streaks, stickyNoteLine, glanceLines,
 } from "./engine.js";
 
 // The app is served at chinh-recovery.vercel.app and under www.duychinhdinh.com/nhip
@@ -1131,6 +1131,9 @@ export default function NhipDashboard() {
     label: d.date === today ? "Nay" : ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][new Date(`${d.date}T12:00:00`).getDay()],
   }));
   const series7 = buildSeries7(history, selectedDate, isTodaySel ? todayLive : null);
+  const glance = !viewer && isTodaySel
+    ? glanceLines(history, today, { score: result.score, hrv: checkin.hrv, rhr: checkin.rhr, sleepHours: checkin.sleepHours })
+    : {};
   const heatmap = buildHeatmap(history, today, result.score);
   const PART_VI = { sleep: "Ngủ", autonomic: "HRV và nhịp tim", soreness: "Đau mỏi", mental: "Năng lượng" };
   const PART_COLOR = { sleep: "#818cf8", autonomic: "#22e58b", soreness: "#facc15", mental: "#22d3ee" };
@@ -1272,7 +1275,7 @@ export default function NhipDashboard() {
             handstand={day.daily?.handstand} football={day.daily?.football}
             ankleCleared={profile?.ankleCleared === true}
             sleepNeedH={learned.sleepNeedH ?? 8}
-            selectedLabel={isTodaySel ? "hôm nay" : shortDay(selectedDate)} />
+            selectedLabel={isTodaySel ? "hôm nay" : shortDay(selectedDate)} glance={glance} />
         </div>
 
         {!viewer && (

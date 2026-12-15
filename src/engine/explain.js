@@ -40,6 +40,11 @@ const METRICS = [
       neutral: "Hôm nay quanh mức thường của cậu: tập vừa phải, nghe cơ thể trong buổi tập.",
       watch: "Hôm nay dưới mức thường của cậu: giảm tải, ưu tiên ngủ sớm tối nay.",
     },
+    glance: {
+      good: "Trên mức thường: tập theo kế hoạch, giữ cổ chân trong giới hạn.",
+      neutral: "Quanh mức thường: cơ thể ổn, tập vừa sức.",
+      watch: "Dưới mức thường: giảm tải, ưu tiên ngủ sớm tối nay.",
+    },
   },
   {
     key: "hrv", label: "HRV", unit: "ms", decimals: 0, higherBetter: true,
@@ -49,6 +54,11 @@ const METRICS = [
       good: "HRV hôm nay trên mức thường: hệ thần kinh đã hồi phục tốt.",
       neutral: "HRV hôm nay quanh mức thường: không có tín hiệu bất thường.",
       watch: "HRV hôm nay dưới mức thường: cơ thể còn mệt, tránh tập tối đa hôm nay.",
+    },
+    glance: {
+      good: "Trên mức thường: hồi phục tốt, tập theo kế hoạch được.",
+      neutral: "Quanh mức thường: cơ thể ổn, tập vừa sức.",
+      watch: "Dưới mức thường: cơ thể còn mệt, tránh tập tối đa hôm nay.",
     },
   },
   {
@@ -60,6 +70,11 @@ const METRICS = [
       neutral: "Nhịp tim nghỉ hôm nay quanh mức thường.",
       watch: "Nhịp tim nghỉ hôm nay cao hơn mức thường: để ý giấc ngủ và dấu hiệu ốm.",
     },
+    glance: {
+      good: "Thấp hơn mức thường: hồi phục tốt, giữ nhịp sinh hoạt này.",
+      neutral: "Quanh mức thường: không có tín hiệu bất thường.",
+      watch: "Cao hơn mức thường: cơ thể đang gánh tải, ưu tiên ngủ sớm.",
+    },
   },
   {
     key: "sleepHours", label: "Giấc ngủ", unit: "giờ", decimals: 1, higherBetter: true,
@@ -69,6 +84,11 @@ const METRICS = [
       good: "Đêm qua ngủ dài hơn mức thường: nền tốt cho hôm nay.",
       neutral: "Đêm qua ngủ quanh mức thường của cậu.",
       watch: "Đêm qua ngủ ngắn hơn mức thường: tối nay đi ngủ sớm hơn để bù.",
+    },
+    glance: {
+      good: "Ngủ dài hơn mức thường: nền tốt cho hôm nay.",
+      neutral: "Ngủ quanh mức thường: giữ giờ ngủ đều như vậy.",
+      watch: "Ngủ thiếu so với mức thường: hôm nay dễ mệt, cắt cà phê sớm.",
     },
   },
   {
@@ -80,6 +100,11 @@ const METRICS = [
       neutral: "Chất lượng ngủ quanh mức thường của cậu.",
       watch: "Cậu chấm giấc ngủ kém hơn mức thường: xem lại giờ cà phê và giờ đi ngủ.",
     },
+    glance: {
+      good: "Ngủ sâu hơn mức thường: sáng nay tỉnh táo hơn.",
+      neutral: "Quanh mức thường: giấc ngủ ổn định.",
+      watch: "Kém hơn mức thường: xem lại cà phê và giờ đi ngủ.",
+    },
   },
   {
     key: "energy", label: "Năng lượng", unit: "/5", decimals: 0, higherBetter: true,
@@ -89,6 +114,11 @@ const METRICS = [
       good: "Năng lượng sáng nay trên mức thường: hợp để xử lý việc khó.",
       neutral: "Năng lượng quanh mức thường của cậu.",
       watch: "Năng lượng dưới mức thường: chia việc khó thành đoạn ngắn, đừng cố một mạch.",
+    },
+    glance: {
+      good: "Trên mức thường: hợp để xử lý việc khó.",
+      neutral: "Quanh mức thường: chia việc theo nhịp đều.",
+      watch: "Dưới mức thường: chia việc khó thành đoạn ngắn.",
     },
   },
 ];
@@ -137,9 +167,17 @@ export function metricExplainers(history, today, current = {}) {
       verdict,
       meaning: def.what,
       todayLine: verdict ? def.today[verdict] : null,
+      glance: verdict ? def.glance[verdict] : "Chưa đủ dữ liệu để kết luận.",
       enough: value != null && (delta7 != null || delta30 != null),
     };
   });
+}
+
+/* Short glance line per metric for the bento tiles: state vs his own
+   30-day normal plus one implication for today, readable in one look.
+   Returns a map key -> line. Sparse data stays honest. */
+export function glanceLines(history, today, current = {}) {
+  return Object.fromEntries(metricExplainers(history, today, current).map((r) => [r.key, r.glance]));
 }
 
 /* ---------- Focus window: when does he work most effectively? ---------- */

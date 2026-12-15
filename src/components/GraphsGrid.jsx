@@ -14,7 +14,7 @@ const tooltipStyle = {
   borderRadius: 10, fontSize: 12,
 };
 
-function GraphCard({ title, value, unit, delta, children, note }) {
+function GraphCard({ title, value, unit, delta, children, glance }) {
   return (
     <section className="m12-card p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
@@ -23,7 +23,7 @@ function GraphCard({ title, value, unit, delta, children, note }) {
       </div>
       <p className="mt-1 font-display text-3xl font-semibold tabular-nums text-slate-100">{value}<span className="ml-0.5 text-base text-slate-500">{unit}</span></p>
       <div className="mt-2 h-28">{children}</div>
-      {note && <p className="mt-1 font-hand text-base leading-tight text-slate-400">{note}</p>}
+      {glance && <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-[13px] leading-snug text-slate-400">{glance}</p>}
     </section>
   );
 }
@@ -33,7 +33,7 @@ const delta7 = (xs) => {
   return nums.length >= 2 ? Math.round((nums[nums.length - 1] - nums[0]) * 10) / 10 : null;
 };
 
-export default function GraphsGrid({ series7, parts, heatmap, handstand, football, ankleCleared = false, sleepNeedH = 8, selectedLabel }) {
+export default function GraphsGrid({ series7, parts, heatmap, handstand, football, ankleCleared = false, sleepNeedH = 8, selectedLabel, glance = {} }) {
   const last = series7[series7.length - 1] || {};
   const hrvDelta = delta7(series7.map((d) => d.hrv));
   const rhrDelta = delta7(series7.map((d) => d.rhr));
@@ -43,8 +43,7 @@ export default function GraphsGrid({ series7, parts, heatmap, handstand, footbal
 
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <GraphCard title="HRV 7 ngày" value={last.hrv ?? "-"} unit="ms" delta={hrvDelta}
-        note={hrvDelta > 0 ? "tuần này lên đều" : null}>
+      <GraphCard title="HRV 7 ngày" value={last.hrv ?? "-"} unit="ms" delta={hrvDelta} glance={glance.hrv}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={series7} margin={{ top: 6, right: 6, left: -26, bottom: 0 }}>
             <defs>
@@ -62,7 +61,7 @@ export default function GraphsGrid({ series7, parts, heatmap, handstand, footbal
         </ResponsiveContainer>
       </GraphCard>
 
-      <GraphCard title="Nhịp tim nghỉ" value={last.rhr ?? "-"} unit="bpm" delta={rhrDelta != null ? -rhrDelta : null}>
+      <GraphCard title="Nhịp tim nghỉ" value={last.rhr ?? "-"} unit="bpm" delta={rhrDelta != null ? -rhrDelta : null} glance={glance.rhr}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={series7} margin={{ top: 6, right: 6, left: -26, bottom: 0 }}>
             <defs>
@@ -80,8 +79,7 @@ export default function GraphsGrid({ series7, parts, heatmap, handstand, footbal
         </ResponsiveContainer>
       </GraphCard>
 
-      <GraphCard title="Giấc ngủ" value={last.sleepHours != null ? String(last.sleepHours).replace(".", ",") : "-"} unit="giờ" delta={sleepDelta}
-        note={sleepDelta > 0 ? "ngủ dài dần lên" : null}>
+      <GraphCard title="Giấc ngủ" value={last.sleepHours != null ? String(last.sleepHours).replace(".", ",") : "-"} unit="giờ" delta={sleepDelta} glance={glance.sleepHours}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={series7} margin={{ top: 6, right: 6, left: -26, bottom: 0 }}>
             <XAxis dataKey="label" tick={{ fill: tone("#64748b"), fontSize: 10 }} axisLine={false} tickLine={false} />

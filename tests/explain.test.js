@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  metricExplainers, focusWindow, passiveInsights, shiftKey, EXPLAIN,
+  metricExplainers, focusWindow, passiveInsights, glanceLines, shiftKey, EXPLAIN,
 } from "../src/engine.js";
 
 const TODAY = "2026-12-15";
@@ -149,4 +149,34 @@ test("focus window: inference only, never asks for ratings", () => {
   const sparse = focusWindow(history(2), TODAY, {});
   assert.equal(sparse.status, "not-enough");
   assert.ok(!/Shortcut|chấm/.test(sparse.line));
+});
+
+/* ---------- Glance lines for the bento tiles ---------- */
+
+test("glance: short state plus implication per metric, below/near/above", () => {
+  const below = glanceLines(history(30), TODAY, { score: 55, hrv: 51, rhr: 60, sleepHours: 6.5 });
+  assert.equal(below.hrv, "Dưới mức thường: cơ thể còn mệt, tránh tập tối đa hôm nay.");
+  assert.match(below.rhr, /Cao hơn mức thường/);
+  assert.match(below.sleepHours, /Ngủ thiếu/);
+  assert.match(below.score, /Dưới mức thường/);
+  const near = glanceLines(history(30), TODAY, { score: 70, hrv: 60, rhr: 55, sleepHours: 7.5 });
+  assert.match(near.hrv, /Quanh mức thường/);
+  assert.match(near.rhr, /Quanh mức thường/);
+  assert.match(near.sleepHours, /quanh mức thường/);
+  const above = glanceLines(history(30), TODAY, { score: 82, hrv: 72, rhr: 52, sleepHours: 8.4 });
+  assert.match(above.hrv, /Trên mức thường: hồi phục tốt/);
+  assert.match(above.rhr, /Thấp hơn mức thường/);
+  assert.match(above.sleepHours, /dài hơn mức thường/);
+  for (const lines of [below, near, above]) {
+    for (const line of Object.values(lines)) {
+      assert.ok(line.length <= 80, line); // fits 2 lines in a tile
+      assert.ok(!line.includes("\u2014"), line);
+    }
+  }
+});
+
+test("glance: sparse data is honest, no fabricated verdict", () => {
+  const lines = glanceLines(history(3), TODAY, { hrv: 51 });
+  assert.equal(lines.hrv, "Chưa đủ dữ liệu để kết luận.");
+  assert.equal(lines.rhr, "Chưa đủ dữ liệu để kết luận.");
 });
