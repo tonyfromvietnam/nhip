@@ -13,7 +13,7 @@ import { londonDate, learnProfile } from "../src/engine.js";
 
 export const PUBLIC_DASHBOARD = {
   cacheSec: 60, // Vercel's edge keeps the answer a minute
-  privateDayKeys: ["bedTime", "wakeTime", "busy", "busyTomorrow", "footballAt", "focusAm", "focusPm",
+  privateDayKeys: ["bedTime", "wakeTime", "busy", "busyTomorrow", "footballAt",
     "daily", "dailyDirectives", "wakeTomorrow", "coffeeCutoff", "dinnerFinish", "bedtime"],
   privateProfileKeys: ["usualWake", "wakeByDay", "weekendWake"],
 };

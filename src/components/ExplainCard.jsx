@@ -1,10 +1,10 @@
 /* M13 - "Chỉ số của cậu": each core metric today, vs the same day last week,
    vs the owner's own previous-30-day average, with one plain meaning line.
-   Below it, the focus window estimate with its basis stated. Owner only:
+   Below it, the focus window inference and passive insights from existing data only, no extra questions. Owner only:
    the focus window works from exact wake times, so visitors never see it. */
 import React, { useMemo } from "react";
 import { Compass, Info } from "lucide-react";
-import { metricExplainers, focusWindow } from "../engine.js";
+import { metricExplainers, focusWindow, passiveInsights } from "../engine.js";
 
 const VERDICT_STYLE = {
   good: "text-emerald-300",
@@ -34,6 +34,7 @@ export default function ExplainCard({ history, today, current, chronotypeMin = n
   const focus = useMemo(
     () => focusWindow(history, today, { chronotypeMin, chronotypeType }),
     [history, today, chronotypeMin, chronotypeType]);
+  const insights = useMemo(() => passiveInsights(history, today), [history, today]);
 
   return (
     <section className="m12-card p-5 sm:p-6" aria-label="Chỉ số của cậu">
@@ -80,14 +81,24 @@ export default function ExplainCard({ history, today, current, chronotypeMin = n
           <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">Khung giờ tập trung</h3>
         </div>
         <p className="mt-1.5 text-sm leading-snug text-slate-300">{focus.line}</p>
-        {focus.status !== "rated" && (
-          <p className="mt-1 text-xs leading-snug text-slate-500">
-            Muốn số thật thay cho ước tính: thêm vào Shortcut buổi sáng hai câu hỏi chấm tập trung hôm qua,
-            buổi sáng và chiều-tối, mỗi câu 1-5, rồi gửi kèm link đồng bộ dạng fam=4 và fpm=3.
-            Đủ 10 ngày có cả hai, thẻ này tự chuyển sang số cậu tự chấm
-            {focus.ratedN ? ` (đang có ${focus.ratedN}/${focus.ratedNeeded} ngày)` : ""}.
-          </p>
-        )}
+        <p className="mt-1 text-xs leading-snug text-slate-500">
+          Suy ra từ giấc ngủ và nhịp sinh học trong dữ liệu sẵn có, không cần chấm thêm gì.
+        </p>
+      </div>
+
+      <div className="mt-4">
+        <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">
+          Phân tích từ dữ liệu sẵn có
+        </h3>
+        <div className="mt-2 divide-y divide-white/[0.06]">
+          {insights.map((x) => (
+            <div key={x.key} className="py-2.5 first:pt-1 last:pb-0">
+              <p className="text-sm font-semibold text-slate-200">{x.title}</p>
+              <p className="mt-0.5 text-sm leading-snug text-slate-300">{x.line}</p>
+              <p className="mt-0.5 text-xs leading-snug text-slate-500">{x.evidence}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );
