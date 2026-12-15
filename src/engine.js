@@ -33,6 +33,7 @@ export * from "./engine/calendar.js";
 export * from "./engine/directives.js";
 export * from "./engine/analysis.js";
 export * from "./engine/liveday.js";
+export * from "./engine/explain.js";
 
 export const SLEEP_TARGET_H = 8;
 export const BASELINE_WINDOW_DAYS = 30;
@@ -88,6 +89,12 @@ export function parseSyncHash(hash) {
   if (st != null && st >= 0 && st <= 100000) yesterday.steps = Math.round(st);
   const ae = num("ae");
   if (ae != null && ae >= 0 && ae <= 10000) yesterday.activeKcal = Math.round(ae);
+  // M13: yesterday's self-rated focus, morning and afternoon-evening (1-5 each).
+  // Sent with the next morning sync, stored on yesterday, never carried over.
+  for (const [k, field] of [["fam", "focusAm"], ["fpm", "focusPm"]]) {
+    const v = num(k);
+    if (v != null && v >= 1 && v <= 5) yesterday[field] = Math.round(v);
+  }
   if (Object.keys(yesterday).length) out.yesterday = yesterday;
 
   const overnight = {};

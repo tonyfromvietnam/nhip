@@ -199,6 +199,24 @@ Notes:
 **Test it without the Shortcut:**
 `https://www.duychinhdinh.com/nhip#hrv=58&rhr=54&sleep=7.4&busy=0930-1030,1400-1500&fb=1900`
 
+## 2f. Focus ratings (M13, optional, 3 min)
+
+The "Khung giờ tập trung" card estimates your best focus window from sleep timing. Two quick ratings replace the estimate with your own numbers: each morning, rate **yesterday's** focus in the morning and in the afternoon-evening, 1 (scattered) to 5 (deep focus). After 10 days with both ratings, the card compares your real averages.
+
+Add to **Health Sync** before the **Text** action:
+
+1. **Ask for Input** → Number, prompt `Tập trung sáng hôm qua (1-5)?` → **Set Variable** `FocusAm`.
+2. **Ask for Input** → Number, prompt `Tập trung chiều-tối hôm qua (1-5)?` → **Set Variable** `FocusPm`.
+3. Add to the end of your link: `&fam=[FocusAm]&fpm=[FocusPm]`
+
+Notes:
+- The ratings are stored on **yesterday's** record, like the strap's activity data. Values outside 1-5 are ignored.
+- They are private: the server strips `focusAm`/`focusPm` from the public dashboard, like bed and wake times.
+- Skip the questions any morning you like by deleting the two parameters that day; nothing breaks. There is no evening check-out: both ratings happen inside the morning sync.
+
+**Test it without the Shortcut:**
+`https://www.duychinhdinh.com/nhip#hrv=58&rhr=54&sleep=7.4&fam=4&fpm=3`
+
 ## 3. What happens when it runs
 
 Nhịp opens, saves today's check-in and shows the plan. **There is no form to fill in.** Soreness, ankle/hip stiffness and mental energy carry over from the last time you rated them, and a banner says which day they're from.
