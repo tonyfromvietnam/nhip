@@ -37,6 +37,7 @@ import NowStrip from "./components/NowStrip.jsx";
 import ActionHero from "./components/ActionHero.jsx";
 import ForecastCard from "./components/ForecastCard.jsx";
 import GraphsGrid, { buildSeries7, buildHeatmap } from "./components/GraphsGrid.jsx";
+import ExplainCard from "./components/ExplainCard.jsx";
 import { StickyNote, StreakRow, SignatureFooter } from "./components/PersonalBits.jsx";
 
 /* =========================================================================
@@ -1273,6 +1274,16 @@ export default function NhipDashboard() {
             sleepNeedH={learned.sleepNeedH ?? 8}
             selectedLabel={isTodaySel ? "hôm nay" : shortDay(selectedDate)} />
         </div>
+
+        {!viewer && (
+          <div className="mt-4">
+            <ExplainCard history={history} today={today}
+              current={{ score: result.score, hrv: checkin.hrv, rhr: checkin.rhr, sleepHours: checkin.sleepHours,
+                sleepQuality: dayCheckin.sleepQuality, sleepQualityRatedOn: dayCheckin.sleepQualityRatedOn,
+                energy: dayCheckin.energy, ratedOn: dayCheckin.ratedOn }}
+              chronotypeMin={learned.chronotypeMin} chronotypeType={learned.chronotypeType} />
+          </div>
+        )}
 
         {!viewer && (
           <div className="mt-4 flex flex-wrap items-start gap-4">
