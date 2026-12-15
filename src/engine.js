@@ -89,12 +89,6 @@ export function parseSyncHash(hash) {
   if (st != null && st >= 0 && st <= 100000) yesterday.steps = Math.round(st);
   const ae = num("ae");
   if (ae != null && ae >= 0 && ae <= 10000) yesterday.activeKcal = Math.round(ae);
-  // M13: yesterday's self-rated focus, morning and afternoon-evening (1-5 each).
-  // Sent with the next morning sync, stored on yesterday, never carried over.
-  for (const [k, field] of [["fam", "focusAm"], ["fpm", "focusPm"]]) {
-    const v = num(k);
-    if (v != null && v >= 1 && v <= 5) yesterday[field] = Math.round(v);
-  }
   if (Object.keys(yesterday).length) out.yesterday = yesterday;
 
   const overnight = {};

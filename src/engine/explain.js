@@ -7,17 +7,18 @@
    Vietnamese line per metric says what it is and what today's value suggests.
    Missing or sparse data stays "chưa đủ dữ liệu" - never a fabricated delta.
 
-   The focus window is an estimate from sleep timing (chronotype when learned,
-   else the median wake time), labelled with its basis. Once the owner logs
-   focusAm / focusPm ratings (1-5, sent by the morning Shortcut for
-   yesterday), 10 paired days replace the estimate with his own averages.
+   The focus window is an inference from sleep timing only (chronotype when
+   learned, else the median wake time), labelled with its basis. The owner
+   asked for no extra questions, so passiveInsights uses only data already
+   collected: sleep, HRV, scores, training, calendar busy blocks, weekends.
    ========================================================================= */
-import { isNum, mean, median, round1, shiftKey, toMin, fromMin, isHHMM, eveningMin, clamp } from "./util.js";
+import { isNum, mean, median, round1, shiftKey, toMin, fromMin, isHHMM, eveningMin, clamp, isWeekend } from "./util.js";
 
 export const EXPLAIN = {
   minDays30: 5, // previous days needed before a 30-day average is shown
   focusMinWakeDays: 7, // wake times needed for the sleep-based estimate
-  focusMinRatedDays: 10, // paired focusAm/focusPm days before ratings win
+  insightMinEach: 4, // days in each group before a comparison is shown
+  insightSolidEach: 8, // at or above this per group, not labelled preliminary
 };
 
 const fmtVi = (v, decimals) => {
@@ -143,28 +144,10 @@ export function metricExplainers(history, today, current = {}) {
 
 /* ---------- Focus window: when does he work most effectively? ---------- */
 
-function ratedFocus(history, today) {
-  const pairs = history.filter((d) => d.date < today && isNum(d.focusAm) && isNum(d.focusPm));
-  if (pairs.length < EXPLAIN.focusMinRatedDays) return { ready: false, n: pairs.length, needed: EXPLAIN.focusMinRatedDays };
-  const am = round1(mean(pairs.map((d) => d.focusAm)));
-  const pm = round1(mean(pairs.map((d) => d.focusPm)));
-  return { ready: true, n: pairs.length, am, pm, better: am === pm ? "even" : am > pm ? "morning" : "evening" };
-}
-
 /* Estimate from sleep timing only. Peak alertness typically sits a few hours
    after waking, with an early-afternoon dip and a smaller evening rebound;
    a later chronotype shifts the whole pattern later. Labelled an estimate. */
 export function focusWindow(history, today, { chronotypeMin = null, chronotypeType = null } = {}) {
-  const rated = ratedFocus(history, today);
-  if (rated.ready) {
-    return {
-      status: "rated", basis: "ratings", n: rated.n, am: rated.am, pm: rated.pm, better: rated.better,
-      line: rated.better === "even"
-        ? `Từ ${rated.n} ngày cậu tự chấm, sáng và chiều-tối tập trung ngang nhau (${String(rated.am).replace(".", ",")}/5).`
-        : `Từ ${rated.n} ngày cậu tự chấm, cậu tập trung tốt hơn vào ${rated.better === "morning" ? "buổi sáng" : "chiều-tối"} (${String(rated.am).replace(".", ",")}/5 buổi sáng, ${String(rated.pm).replace(".", ",")}/5 chiều-tối).`,
-    };
-  }
-
   const wakes = history
     .filter((d) => d.date < today && d.date >= shiftKey(today, -30) && isHHMM(d.wakeTime))
     .map((d) => toMin(d.wakeTime));
@@ -180,8 +163,7 @@ export function focusWindow(history, today, { chronotypeMin = null, chronotypeTy
   if (wakes.length < EXPLAIN.focusMinWakeDays && !isNum(chronotypeMin)) {
     return {
       status: "not-enough", basis: null, n: wakes.length, needed: EXPLAIN.focusMinWakeDays,
-      ratedN: rated.n, ratedNeeded: rated.needed,
-      line: "Chưa đủ dữ liệu để ước tính khung giờ tập trung. Cần thêm giờ dậy từ đồng bộ buổi sáng, hoặc chấm tập trung sáng và chiều-tối qua Shortcut.",
+      line: "Chưa đủ dữ liệu để suy ra khung giờ tập trung từ giấc ngủ. App sẽ tự phân tích khi dữ liệu đồng bộ đủ ngày.",
     };
   }
 
@@ -201,10 +183,125 @@ export function focusWindow(history, today, { chronotypeMin = null, chronotypeTy
   else if (midpoints.length) basisParts.push(`${midpoints.length} đêm có giờ ngủ và giờ dậy`);
   return {
     status: "estimate", basis: "sleep", n: wakes.length,
-    ratedN: rated.n, ratedNeeded: rated.needed,
     peak: { start: fromMin(peakStart), end: fromMin(peakEnd) },
     dip: { start: fromMin(dipStart), end: fromMin(dipEnd) },
     evening: { start: fromMin(eveningStart), end: fromMin(eveningEnd) },
     line: `Ước tính từ ${basisParts.join(" và ")}: cậu tỉnh táo nhất khoảng ${fromMin(peakStart)}-${fromMin(peakEnd)}, dễ chùng xuống ${fromMin(dipStart)}-${fromMin(dipEnd)}, rồi hồi lại buổi tối ${fromMin(eveningStart)}-${fromMin(eveningEnd)}. Đây là ước tính từ giấc ngủ, chưa phải số đo tập trung thật.`,
   };
+}
+
+/* ---------- Passive insights: existing data only, no extra questions ---------- */
+
+const vi1 = (v) => String(round1(v)).replace(".", ",");
+const signed = (v) => `${v > 0 ? "+" : ""}${vi1(v)}`;
+
+function compareInsight({ key, title, a, b, aLabel, bLabel, unit, soWhat }) {
+  if (a.length < EXPLAIN.insightMinEach || b.length < EXPLAIN.insightMinEach) return null;
+  const ma = mean(a), mb = mean(b), diff = round1(ma - mb);
+  const preliminary = Math.min(a.length, b.length) < EXPLAIN.insightSolidEach;
+  return {
+    key, title, n: a.length + b.length, preliminary,
+    evidence: `${aLabel}: ${vi1(ma)}${unit} (${a.length} ngày). ${bLabel}: ${vi1(mb)}${unit} (${b.length} ngày). Chênh ${signed(diff)}${unit}.`,
+    line: `${soWhat(diff)}${preliminary ? " Số ngày còn ít, xem là gợi ý ban đầu." : ""}`,
+  };
+}
+
+/* Findings from data already collected. Each states its numbers and sample
+   size; sparse groups are dropped, never filled in. Read-only. */
+export function passiveInsights(history, today) {
+  const days = history.filter((d) => d.date < today && d.date >= shiftKey(today, -90) && !d.override);
+  const byDate = new Map(history.map((d) => [d.date, d]));
+  const out = [];
+  const push = (x) => { if (x) out.push(x); };
+
+  // Sleep length vs same-morning recovery score.
+  push(compareInsight({
+    key: "sleep-length", title: "Ngủ dài hơn, hồi phục tốt hơn?",
+    a: days.filter((d) => isNum(d.sleepHours) && d.sleepHours >= 7.5 && isNum(d.score)).map((d) => d.score),
+    b: days.filter((d) => isNum(d.sleepHours) && d.sleepHours < 7 && isNum(d.score)).map((d) => d.score),
+    aLabel: "Đêm ngủ từ 7,5 giờ, điểm sáng hôm sau", bLabel: "Đêm ngủ dưới 7 giờ", unit: " điểm",
+    soWhat: (diff) => diff >= 3
+      ? "Với cậu, ngủ đủ là đòn bẩy hồi phục rõ nhất: giữ mốc 7,5 giờ trở lên khi có thể."
+      : diff <= -3
+        ? "Ngủ dài chưa đi cùng điểm cao hơn trong dữ liệu của cậu, nên chất lượng và giờ ngủ đều đặn có thể quan trọng hơn độ dài."
+        : "Độ dài giấc ngủ chưa tạo chênh lệch điểm rõ rệt ở cậu, đừng chỉ đuổi theo số giờ.",
+  }));
+
+  // Weekend vs weekday: social jetlag from wake times, plus score gap.
+  const wakeOf = (d) => (isHHMM(d.wakeTime) ? toMin(d.wakeTime) : null);
+  const weWake = days.filter((d) => isWeekend(d.date)).map(wakeOf).filter(isNum);
+  const wdWake = days.filter((d) => !isWeekend(d.date)).map(wakeOf).filter(isNum);
+  if (weWake.length >= EXPLAIN.insightMinEach && wdWake.length >= EXPLAIN.insightMinEach) {
+    const jetlag = Math.round(median(weWake) - median(wdWake));
+    push(compareInsight({
+      key: "weekend", title: "Cuối tuần lệch nhịp bao nhiêu?",
+      a: days.filter((d) => isWeekend(d.date) && isNum(d.score)).map((d) => d.score),
+      b: days.filter((d) => !isWeekend(d.date) && isNum(d.score)).map((d) => d.score),
+      aLabel: "Điểm cuối tuần", bLabel: "Điểm ngày thường", unit: " điểm",
+      soWhat: () => Math.abs(jetlag) >= 60
+        ? `Giờ dậy cuối tuần lệch ${Math.abs(jetlag)} phút so với ngày thường. Lệch trên 1 giờ thường làm sáng thứ Hai nặng hơn, giữ lệch dưới 1 giờ là đủ.`
+        : `Giờ dậy cuối tuần chỉ lệch ${Math.abs(jetlag)} phút so với ngày thường, nhịp của cậu khá đều.`,
+    }));
+  }
+
+  // Training load vs next-day score. Only days with a session/workout record
+  // count, so an unlogged day is unknown, never assumed to be rest.
+  const trainMin = (d) => isNum(d.session?.minutes) ? d.session.minutes
+    : isNum(d.workout?.minutes) ? d.workout.minutes : null;
+  const nextScore = (d) => {
+    const n = byDate.get(shiftKey(d.date, 1));
+    return n && !n.override && isNum(n.score) ? n.score : null;
+  };
+  push(compareInsight({
+    key: "training", title: "Tập nặng hôm trước, hôm sau thế nào?",
+    a: days.filter((d) => trainMin(d) != null && trainMin(d) >= 40).map(nextScore).filter(isNum),
+    b: days.filter((d) => trainMin(d) != null && trainMin(d) < 40).map(nextScore).filter(isNum),
+    aLabel: "Sau buổi tập từ 40 phút, điểm hôm sau", bLabel: "Sau buổi tập dưới 40 phút", unit: " điểm",
+    soWhat: (diff) => diff <= -5
+      ? "Buổi tập dài đang lấy của cậu điểm hồi phục hôm sau: đặt buổi nặng trước ngày nhẹ và ngủ sớm đêm đó."
+      : diff >= 5
+        ? "Cậu hồi phục tốt sau buổi tập dài, tải hiện tại có vẻ vừa sức."
+        : "Tải tập hiện tại chưa làm điểm hôm sau đổi rõ rệt, cứ giữ tiến triển từ từ, nhất là cổ chân.",
+  }));
+
+  // Calendar busy load vs that night's sleep (sleep recorded next morning).
+  const busyMin = (d) => Array.isArray(d.busy)
+    ? d.busy.reduce((s, b) => s + Math.max(0, (b.end ?? 0) - (b.start ?? 0)), 0) : null;
+  const nextSleep = (d) => {
+    const n = byDate.get(shiftKey(d.date, 1));
+    return n && !n.override && isNum(n.sleepHours) ? n.sleepHours : null;
+  };
+  push(compareInsight({
+    key: "busy", title: "Ngày bận có ăn vào giấc ngủ?",
+    a: days.filter((d) => busyMin(d) != null && busyMin(d) >= 360).map(nextSleep).filter(isNum),
+    b: days.filter((d) => busyMin(d) != null && busyMin(d) < 180).map(nextSleep).filter(isNum),
+    aLabel: "Đêm sau ngày bận từ 6 giờ, ngủ", bLabel: "Đêm sau ngày bận dưới 3 giờ", unit: " giờ",
+    soWhat: (diff) => diff <= -0.4
+      ? "Ngày bận đang cắt giấc ngủ của cậu: hôm bận, chốt giờ đi ngủ trước và để việc chưa xong sang sáng hôm sau."
+      : "Ngày bận chưa làm giấc ngủ của cậu ngắn đi rõ rệt.",
+  }));
+
+  // Best vs worst recent mornings: what sleep preceded them.
+  const scored = days.filter((d) => isNum(d.score) && isNum(d.sleepHours))
+    .sort((x, y) => y.score - x.score);
+  if (scored.length >= 12) {
+    const top = scored.slice(0, 5), bottom = scored.slice(-5);
+    push(compareInsight({
+      key: "best-days", title: "Ngày tốt nhất của cậu bắt đầu thế nào?",
+      a: top.map((d) => d.sleepHours), b: bottom.map((d) => d.sleepHours),
+      aLabel: "Đêm trước 5 ngày điểm cao nhất, ngủ", bLabel: "Đêm trước 5 ngày điểm thấp nhất", unit: " giờ",
+      soWhat: (diff) => diff >= 0.4
+        ? "Những ngày tốt nhất của cậu gần như luôn bắt đầu bằng đêm ngủ dài hơn. Muốn ngày mai tốt, việc quan trọng nhất là tối nay."
+        : "Ngày tốt và ngày kém của cậu không khác nhau nhiều về độ dài giấc ngủ, nên hãy nhìn thêm giờ ngủ đều đặn và tải tập hôm trước.",
+    }));
+  }
+
+  if (!out.length) {
+    return [{
+      key: "not-enough", title: "Phân tích từ dữ liệu sẵn có", n: days.length, preliminary: true,
+      evidence: `Hiện có ${days.length} ngày dữ liệu dùng được trong 90 ngày qua.`,
+      line: "Chưa đủ dữ liệu để rút ra mẫu hình đáng tin. App tự phân tích thêm khi dữ liệu đồng bộ đủ ngày, cậu không cần làm gì thêm.",
+    }];
+  }
+  return out.slice(0, 5);
 }

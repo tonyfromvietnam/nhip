@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  metricExplainers, focusWindow, parseSyncHash, applyYesterday, shiftKey, EXPLAIN,
+  metricExplainers, focusWindow, passiveInsights, shiftKey, EXPLAIN,
 } from "../src/engine.js";
 
 const TODAY = "2026-12-15";
@@ -102,24 +102,51 @@ test("focus window: not enough wake data is explicit", () => {
   assert.match(f.line, /Chưa đủ dữ liệu/);
 });
 
-test("focus window: 10 paired focus ratings replace the estimate", () => {
-  const h = history(14, (o) => day(o, { focusAm: 5, focusPm: 3 }));
-  const f = focusWindow(h, TODAY, {});
-  assert.equal(f.status, "rated");
-  assert.equal(f.better, "morning");
-  assert.equal(f.am, 5);
-  assert.equal(f.pm, 3);
-  assert.match(f.line, /buổi sáng/);
+
+
+/* ---------- Passive insights: existing data only, no extra questions ---------- */
+
+test("passive insights: sleep, training, busy and weekend patterns with numbers", () => {
+  // 40 days: long sleep scores high, short sleep scores low; long training
+  // and busy days precede worse mornings; weekends wake 90 min later.
+  const h = history(40, (o) => {
+    const date = shiftKey(TODAY, o);
+    const weekend = ["sat", "sun"].includes(new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short" }).toLowerCase().slice(0, 3));
+    const longSleep = o % 2 === 0;
+    return day(o, {
+      sleepHours: longSleep ? 8.2 : 6.4,
+      score: longSleep ? 84 : 58,
+      wakeTime: weekend ? "08:00" : "06:30",
+      session: { type: "strength", minutes: o % 3 === 0 ? 60 : 25 },
+      busy: o % 4 === 0 ? [{ start: 540, end: 1020 }] : [{ start: 540, end: 600 }],
+    });
+  });
+  const insights = passiveInsights(h, TODAY);
+  const keys = insights.map((x) => x.key);
+  assert.ok(keys.includes("sleep-length"));
+  assert.ok(keys.includes("best-days"));
+  const sleep = insights.find((x) => x.key === "sleep-length");
+  assert.match(sleep.evidence, /ngày/);
+  assert.match(sleep.line, /7,5 giờ/);
+  for (const x of insights) {
+    assert.ok(x.n >= EXPLAIN.insightMinEach * 2);
+    assert.ok(!/Shortcut|chấm|câu hỏi/.test(x.line), x.line);
+  }
 });
 
-test("focus ratings: fam/fpm parse from the sync link onto yesterday", () => {
-  const synced = parseSyncHash("#hrv=60&rhr=55&sleep=7.5&fam=4&fpm=2");
-  assert.equal(synced.yesterday.focusAm, 4);
-  assert.equal(synced.yesterday.focusPm, 2);
-  const h = applyYesterday(history(5), TODAY, synced.yesterday, null, 123);
-  const yesterday = h.find((d) => d.date === shiftKey(TODAY, -1));
-  assert.equal(yesterday.focusAm, 4);
-  assert.equal(yesterday.focusPm, 2);
-  // out-of-range ratings are dropped, not stored
-  assert.equal(parseSyncHash("#fam=9&fpm=0"), null);
+test("passive insights: sparse data is honest, asks for nothing", () => {
+  const insights = passiveInsights(history(3), TODAY);
+  assert.equal(insights.length, 1);
+  assert.equal(insights[0].key, "not-enough");
+  assert.match(insights[0].line, /Chưa đủ dữ liệu/);
+  assert.match(insights[0].line, /không cần làm gì thêm/);
+});
+
+test("focus window: inference only, never asks for ratings", () => {
+  const f = focusWindow(history(30), TODAY, {});
+  assert.equal(f.status, "estimate");
+  assert.ok(!/Shortcut|chấm/.test(f.line));
+  const sparse = focusWindow(history(2), TODAY, {});
+  assert.equal(sparse.status, "not-enough");
+  assert.ok(!/Shortcut|chấm/.test(sparse.line));
 });
